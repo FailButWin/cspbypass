@@ -1,0 +1,53 @@
+version: '3'
+
+services:
+  
+  web-external:
+    container_name: web-external
+    image: nginx-test
+    restart: always
+    build:
+      context: ./FrontWebWithBot
+    ports:
+      - '3001:8080'
+    environment:
+      - HOST=192.168.23.2:7015
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/"]
+      interval: 2m
+      timeout: 10s
+      retries: 1
+    networks:
+      default_net:
+      internal_net:
+        ipv4_address: 192.168.23.3  
+
+  
+  web-internal:
+    container_name: web-internal
+    build:
+      context: ./BackWeb
+    environment:
+      - SecretKey=secret
+      - PORT=7015
+      - Flag=flag
+      - IP=0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7015"]
+      interval: 1m30s
+      timeout: 10s
+      retries: 3
+    networks:
+      internal_net:
+        ipv4_address: 192.168.23.2  
+      default_net: {}
+
+networks:
+  default_net:
+    driver: bridge
+  internal_net:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 192.168.23.0/24

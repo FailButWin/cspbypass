@@ -1,0 +1,91 @@
+ARG ALPINE_VERSION=3.12
+FROM alpine:${ALPINE_VERSION}
+
+RUN mkdir /opt/supbot/
+WORKDIR /opt/supbot/
+
+COPY requirements.txt /opt/supbot/requirements.txt
+COPY bot.py /opt/supbot/bot.py
+
+ENV PYTHONUNBUFFERED=1
+RUN apk add --update --no-cache python3 && ln -sf python3 /usr/bin/python
+RUN python3 -m ensurepip
+RUN pip3 install --no-cache --upgrade pip setuptools
+
+RUN apk add --no-cache \
+    chromium
+RUN apk add  bash \
+        alsa-lib \
+        at-spi2-atk \
+        atk \
+        cairo \
+        cups-libs \
+        dbus-libs \
+        eudev-libs \
+        expat \
+        flac \
+        gdk-pixbuf \
+        glib \
+        libgcc \
+        libjpeg-turbo \
+        libpng \
+        libwebp \
+        libx11 \
+        libxcomposite \
+        libxdamage \
+        libxext \
+        libxfixes \
+        tzdata \
+        libexif \
+        udev \
+        xvfb \
+        zlib-dev \
+        chromium \
+        chromium-chromedriver \
+        curl \
+        nginx \
+        php7 \
+        php7-ctype \
+        php7-curl \
+        php7-dom \
+        php7-fpm \
+        php7-gd \
+        php7-intl \
+        php7-mbstring \
+        php7-mysqli \
+        php7-opcache \
+        php7-openssl \
+        php7-phar \
+        php7-session \
+        php7-xml \
+        php7-xmlreader \
+        php7-json \
+        supervisor
+
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV CHROME_BIN=/usr/bin/chromium-browser
+
+RUN pip install -r /opt/supbot/requirements.txt
+
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/bin --filename=composer
+
+WORKDIR /var/www/html
+ADD www/ /var/www/html
+
+RUN composer install --prefer-source --no-interaction
+
+COPY config/nginx.conf /etc/nginx/nginx.conf
+COPY config/conf.d /etc/nginx/conf.d/
+
+COPY config/fpm-pool.conf /etc/php7/php-fpm.d/www.conf
+COPY config/php.ini /etc/php7/conf.d/custom.ini
+
+COPY config/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+RUN chown -R nobody.nobody /var/www/html /run /var/lib/nginx /var/log/nginx
+
+USER nobody
+
+EXPOSE 8080
+
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
